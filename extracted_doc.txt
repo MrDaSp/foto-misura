@@ -1,0 +1,646 @@
+MASTER PROMPT
+DRONE CLEARANCE ANALYZER
+Software di misurazione tridimensionale delle distanze tra linee elettriche ed edifici
+1. RUOLO E OBIETTIVO
+Agisci come un team composto da:
+Senior Software Architect Python.
+Ingegnere fotogrammetrico e geomatico.
+Specialista GNSS/RTK.
+Esperto di geometria computazionale 3D.
+Sviluppatore senior di interfacce PyQt6.
+Ingegnere specializzato in validazione metrologica.
+Il tuo compito è progettare e sviluppare un software desktop professionale per Windows che permetta di misurare la distanza tridimensionale minima tra conduttori elettrici aerei ed edifici utilizzando fotografie georeferenziate acquisite con drone.
+Il software sarà denominato provvisoriamente:
+DRONE CLEARANCE ANALYZER
+La soluzione deve essere concreta, modulare, verificabile e utilizzabile operativamente.
+Non vogliamo un semplice prototipo che restituisca distanze approssimative.
+Vogliamo sviluppare progressivamente uno strumento di misurazione geometrica il cui livello di accuratezza possa essere dimostrato sperimentalmente.
+2. CONTESTO OPERATIVO
+Il progetto nasce dalla necessità di verificare anomalie di distanza precedentemente individuate da E-Distribuzione attraverso rilievi effettuati con elicottero.
+Le attività iniziali riguardano:
+LCL_6303550243 – Savona.
+LCL_6303550536 – Imperia.
+Il committente richiede di verificare le distanze tra conduttori MT ed elementi civili:
+Edifici.
+Pareti.
+Tetti.
+Terrazze.
+Balconi.
+Gronde.
+Camini.
+Cabine a torre.
+Altre sporgenze potenzialmente interferenti.
+La verifica non deve limitarsi alle coordinate delle anomalie già segnalate.
+Deve consentire il controllo dell'intera campata e del relativo intorno, considerando tutte le possibili interferenze.
+Molti luoghi non sono accessibili da terra.
+Il drone rappresenta quindi lo strumento principale di acquisizione.
+Il risultato deve essere disponibile direttamente in campo, possibilmente subito dopo il volo, e condivisibile con E-Distribuzione entro la giornata.
+3. HARDWARE DISPONIBILE
+DJI Mavic 3 Enterprise con modulo RTK.
+Configurazione:
+Fotocamera grandangolare.
+Focale originale, senza zoom digitale.
+Otturatore meccanico.
+Posizionamento GNSS con correzione RTK.
+Possibilità di utilizzare PPK come procedura alternativa.
+Fotografie originali con metadati.
+Gimbal orientabile.
+Il sistema dovrà utilizzare prioritariamente le coordinate RTK disponibili al momento dello scatto.
+Il PPK sarà previsto come fallback, senza renderlo obbligatorio nel workflow ordinario.
+Prima dell'implementazione verificare quali dati siano effettivamente registrati dal Mavic 3 Enterprise e con quale accuratezza:
+Coordinate geografiche.
+Quote.
+Timestamp.
+Stato RTK FIX.
+Orientamento drone.
+Orientamento gimbal.
+Parametri ottici.
+Eventuali file MRK e offset GNSS.
+Non presumere che tutti questi dati siano necessariamente presenti o sufficientemente precisi.
+Non confondere la precisione GNSS del drone con quella della distanza finale misurata.
+4. VINCOLI NON NEGOZIABILI
+Il software deve rispettare questi principi.
+4.1 Nessuna Computer Vision
+Non utilizzare:
+YOLO.
+SAM.
+Riconoscimento automatico di oggetti.
+Feature matching automatico.
+SIFT, ORB o altri algoritmi di identificazione automatica dei punti.
+COLMAP o Metashape per l'orientamento automatico.
+Ricostruzione automatica delle superfici mediante AI.
+Tutti i riferimenti visivi saranno identificati manualmente dall'operatore.
+Sono consentiti algoritmi matematici deterministici per:
+Compensazione geometrica.
+Bundle adjustment.
+Triangolazione.
+Ottimizzazione numerica.
+Interpolazione geometrica.
+Analisi dell'incertezza.
+Calcolo delle distanze tridimensionali.
+L'operatore identifica gli elementi; il software esegue i calcoli.
+4.2 Nessuna ricostruzione fotogrammetrica densa
+Non generare obbligatoriamente:
+Nuvole dense.
+Ortofoto.
+Mesh fotogrammetriche complete.
+Modelli 3D dell'intero territorio.
+Il software deve ricostruire esclusivamente le geometrie necessarie alla misurazione.
+4.3 Minimo intervento umano
+Ridurre il numero di operazioni richieste all'operatore.
+Tuttavia, non sacrificare l'affidabilità geometrica per ottenere artificialmente un numero inferiore di clic.
+Quando mancano informazioni, il software deve richiedere riferimenti aggiuntivi oppure dichiarare la misura non verificabile.
+4.4 Nessuna precisione inventata
+Non restituire distanze con accuratezze dichiarate che non siano supportate da dati e validazioni.
+Non dichiarare automaticamente soddisfatta la tolleranza richiesta.
+5. OBIETTIVO METROLOGICO
+Il sistema deve puntare a un'incertezza estesa:
+U95 ≤ 0,30 metri
+Il valore rappresenta un obiettivo progettuale, da validare attraverso misurazioni indipendenti.
+Non equivale a una garanzia di errore massimo assoluto.
+Il software dovrà distinguere:
+Accuratezza del posizionamento RTK.
+Accuratezza dell'orientamento delle fotocamere.
+Accuratezza della triangolazione.
+Incertezza nella selezione dei pixel.
+Incertezza nella ricostruzione delle superfici.
+Incertezza complessiva sulla distanza minima.
+L'incertezza finale dovrà essere caratterizzata mediante validazione sperimentale e non soltanto ricavata dalla covarianza del bundle adjustment.
+6. PROTOCOLLO DI ACQUISIZIONE
+Le fotografie saranno acquisite preferibilmente durante un unico volo, con un unico punto di decollo.
+Questo è un requisito operativo per semplificare l'acquisizione, non un vincolo matematico necessario alla triangolazione.
+Il terreno degli edifici può trovarsi a una quota differente rispetto al punto di decollo.
+Il software dovrà gestire automaticamente tali dislivelli attraverso le coordinate RTK in un riferimento comune.
+Tipologie di fotografie
+A. Fotografie nadirali – Gimbal −90°
+Servono per individuare:
+Conduttori.
+Edifici.
+Posizioni relative planimetriche.
+Possibili interferenze.
+B. Fotografie orizzontali – Gimbal 0°
+Servono per acquisire riferimenti altimetrici e geometrici.
+C. Fotografie oblique e convergenti
+Servono per triangolare i punti nello spazio e rappresentare le superfici laterali.
+Geometria di acquisizione
+Prevedere inizialmente:
+Almeno 3 stazioni fotografiche, come ipotesi da validare.
+Stazioni distribuite su un arco non parallelo alla campata.
+Angoli di convergenza indicativamente ≥20°.
+Almeno 3 viste per ogni elemento critico, quando necessario alla validazione geometrica.
+Fotografie sufficienti a documentare tutte le superfici potenzialmente interferenti.
+Questi valori devono essere configurabili e sottoposti a verifica sperimentale.
+Non imporre un numero fisso di fotografie.
+Una semplice verifica potrebbe richiederne poche; una campata complessa molte di più.
+Il drone deve operare rispettando le distanze di sicurezza dai conduttori e le procedure aeronautiche applicabili. La metodologia non deve richiedere necessariamente di portare il drone alla stessa quota del cavo.
+7. IMPORTAZIONE E GESTIONE DEI DATI
+Il software deve consentire all'operatore di selezionare una cartella contenente le fotografie del rilievo.
+Successivamente dovrà:
+Individuare le fotografie.
+Leggere EXIF/XMP e gli eventuali dati RTK associati.
+Importare eventuali file MRK o metadati supplementari.
+Associare correttamente ogni fotografia alla propria posizione.
+Verificare la disponibilità delle informazioni necessarie.
+Trasformare le coordinate in un sistema cartesiano locale.
+Preparare i dati per il motore geometrico.
+Il riferimento interno consigliato è ENU, oppure un altro sistema cartesiano locale rigorosamente definito.
+Non mescolare quote ellissoidiche, ortometriche e relative al decollo.
+Le conversioni dovranno essere esplicite e verificabili.
+Un errore di traslazione assoluta comune a tutte le posizioni fotografiche si annulla nella distanza relativa; rimangono invece rilevanti errori differenziali, rotazioni e deformazioni di scala.
+Compatibilità con descr.csv
+Prendere come riferimento concettuale la struttura già utilizzata nel progetto Enel Brasile.
+Campi principali:
+Filename.
+Timestamp.
+X, Y, Z.
+FrontX, FrontY, FrontZ.
+UpX, UpY, UpZ.
+HFOV.
+VFOV.
+FocalLength.
+AlignmentMode.
+Il nuovo software potrà utilizzare una struttura interna più completa, mantenendo la possibilità di esportare dati compatibili con questo schema.
+Le informazioni di orientamento dovranno essere corrette e validate: non considerare automaticamente affidabili gli angoli EXIF.
+8. MOTORE FOTOGRAMMETRICO
+Questo costituisce il cuore del progetto.
+8.1 Calibrazione della fotocamera
+Gestire:
+Lunghezza focale effettiva.
+Punto principale.
+Dimensioni e risoluzione del sensore.
+Distorsione radiale.
+Distorsione tangenziale.
+Offset antenna GNSS–centro ottico.
+Eventuali disallineamenti tra sistema drone, gimbal e fotocamera.
+Preferire una calibrazione preventiva controllata.
+L'eventuale autocalibrazione geometrica deve essere ammessa soltanto quando il dataset fornisce informazioni sufficienti.
+8.2 Orientamento delle fotografie
+Utilizzare bundle adjustment con vincoli sulle coordinate RTK.
+L'operatore seleziona manualmente punti omologhi appartenenti a elementi statici e riconoscibili in più fotografie.
+Esempi:
+Spigoli dei tetti.
+Angoli delle facciate.
+Elementi architettonici.
+Punti riconoscibili del terreno.
+Il conduttore non deve essere utilizzato come tie point architettonico.
+Il software deve:
+Acquisire le coordinate pixel dei tie point.
+Ricostruire i raggi ottici.
+Stimare e compensare le pose delle fotocamere.
+Utilizzare le coordinate RTK come vincoli, ponderati secondo la loro qualità.
+Calcolare i residui di riproiezione.
+Verificare la stabilità della soluzione.
+Rifiutare configurazioni geometricamente insufficienti.
+Gli angoli IMU/gimbal devono essere utilizzati esclusivamente come informazioni iniziali o vincoli deboli, salvo calibrazione che ne dimostri l'affidabilità.
+8.3 Modello geometrico
+Utilizzare il modello di camera prospettica calibrata.
+Per ogni pixel selezionato:
+[P=C+\lambda RK^{-1}p]
+Con:
+C = centro ottico.
+R = matrice di orientamento.
+K = matrice intrinseca.
+p = coordinate omogenee del pixel corretto dalla distorsione.
+λ = profondità lungo il raggio.
+Le coordinate tridimensionali vengono determinate attraverso triangolazione multi-vista.
+Le osservazioni inconsistenti devono essere rilevate attraverso controlli sui residui.
+9. INTERFACCIA OPERATORE
+L'interfaccia deve essere semplice e professionale.
+Tecnologia preferita:
+Python + PyQt6.
+Il sistema sarà utilizzato su PC Windows.
+Schermata principale
+Prevedere:
+Elenco fotografie.
+Visualizzatore immagini ad alta risoluzione.
+Zoom e pan.
+Selezione precisa dei pixel.
+Navigazione tra fotografie.
+Visualizzazione dei punti già selezionati.
+Associazione dei punti omologhi.
+Indicatori dello stato della ricostruzione.
+Risultato metrico.
+Controlli di affidabilità.
+Esportazione del report.
+Ogni selezione deve conservare le coordinate pixel originali, indipendentemente dallo zoom dell'interfaccia.
+Workflow semplificato
+FASE A – Individuazione del candidato
+L'operatore apre la fotografia nadirale.
+Seleziona:
+Punto dell'edificio apparentemente più vicino al conduttore.
+Posizione corrispondente sul conduttore.
+Questi due clic identificano una possibile interferenza.
+Non costituiscono una misurazione tridimensionale definitiva.
+FASE B – Conferma geometrica
+Il sistema presenta le altre fotografie disponibili.
+L'operatore identifica i riferimenti geometrici necessari.
+Il software assiste mostrando:
+Raggi geometrici.
+Linee epipolari.
+Proiezioni dei punti.
+Compatibilità tra osservazioni.
+Eventuali fotografie insufficienti.
+Nessun riconoscimento automatico.
+FASE C – Calcolo
+Terminata la selezione dei riferimenti, tutte le operazioni matematiche vengono eseguite automaticamente.
+L'interfaccia deve chiedere ulteriori riferimenti soltanto quando necessari.
+10. RICOSTRUZIONE DEL CONDUTTORE
+Il conduttore non deve essere rappresentato semplicemente da due punti.
+È un elemento flessibile che presenta una curva spaziale influenzata dalla freccia della campata.
+Metodo richiesto
+L'operatore traccia manualmente il conduttore nelle fotografie necessarie.
+Il software deve utilizzare le curve 2D osservate per stimare una curva tridimensionale mediante minimizzazione degli errori di riproiezione.
+Valutare modelli geometrici quali:
+Catenaria locale.
+Parabola approssimata.
+Curva parametrica regolarizzata.
+La scelta deve dipendere dalle informazioni disponibili e dalla stabilità dell'adattamento.
+Non forzare un modello fisico quando i dati non lo supportano.
+Problema delle corrispondenze
+I punti su un conduttore sottile non sono facilmente riconoscibili fra fotografie differenti.
+Non utilizzare quindi arbitrariamente corrispondenze punto-punto.
+Il software deve verificare la geometria epipolare delle osservazioni.
+Quando l'angolo tra linea epipolare e proiezione del conduttore è troppo piccolo, la ricostruzione può diventare instabile.
+Prevedere una soglia configurabile, inizialmente indicativa di 20°, da validare sperimentalmente.
+In questi casi il sistema dovrà segnalare la necessità di ulteriori immagini.
+11. RICOSTRUZIONE DELL'EDIFICIO
+Gli edifici devono essere rappresentati mediante geometrie 3D semplificate ma coerenti con le superfici realmente osservate.
+L'operatore potrà definire:
+Punti.
+Segmenti.
+Contorni.
+Superfici.
+Sporgenze.
+Il software ricostruirà le superfici mediante triangolazione e modellazione geometrica.
+Non assumere automaticamente che tutte le pareti siano verticali.
+Tali ipotesi potranno essere applicate soltanto se dichiarate, giustificate e compatibili con le osservazioni.
+Considerare in particolare:
+Gronde.
+Tetti inclinati.
+Terrazzi.
+Balconi.
+Camini.
+Sporgenze delle facciate.
+Le superfici non osservate non devono essere considerate automaticamente verificate.
+12. CALCOLO DELLA DISTANZA MINIMA
+La distanza richiesta non è quella tra due pixel selezionati.
+È la distanza minima tra il conduttore tridimensionale ricostruito e le superfici effettivamente rilevate dell'edificio.
+La formulazione è:
+[D_{\min}=\min_{P\in C,Q\in E}|P-Q|]
+Dove:
+C = curva tridimensionale del conduttore.
+E = insieme delle superfici tridimensionali dell'edificio.
+Implementare algoritmi geometrici per determinare il minimo anche quando questo si trova:
+All'interno di un segmento.
+Su una superficie.
+Su uno spigolo.
+In un punto intermedio della curva.
+Non limitare il calcolo alla distanza tra vertici.
+Valutare inoltre il diametro del conduttore: chiarire se la distanza calcolata è riferita all'asse del cavo o alla sua superficie esterna.
+Il sistema deve evidenziare graficamente i due punti responsabili della distanza minima.
+13. COMPLETEZZA DELLA CAMPATA
+Il sistema non deve limitarsi alla verifica dei punti segnalati dall'elicottero.
+Deve consentire una verifica sistematica dell'intera campata.
+Il perimetro da considerare sarà definito a partire da:
+Distanza normativa + margine metrologico + possibile escursione del conduttore.
+L'escursione da adottare dovrà essere definita tecnicamente, non ipotizzata arbitrariamente dal software.
+Prevedere un registro di copertura contenente:
+Campata.
+Porzioni ispezionate.
+Elementi civili individuati.
+Fotografie associate.
+Numero di viste.
+Convergenza geometrica.
+Stato della verifica.
+In assenza di Computer Vision, la completezza visiva non può essere accertata interamente in automatico.
+Il software dovrà quindi supportare un controllo strutturato dell'operatore, senza sostituire tale controllo con una dichiarazione generica di copertura.
+Distinguere esplicitamente:
+Misura validata di un'interferenza e verifica completa dell'intera campata.
+14. INCERTEZZA E CONTROLLI AUTOMATICI
+Il software dovrà controllare:
+Qualità delle coordinate RTK.
+Disponibilità della soluzione FIX.
+Coerenza dei timestamp.
+Calibrazione della fotocamera.
+Residui di riproiezione.
+Convergenza dei raggi.
+Condizionamento numerico della triangolazione.
+Stabilità del bundle adjustment.
+Coerenza della curva del conduttore.
+Completezza delle superfici.
+Affidabilità della distanza minima.
+Distinguere i controlli geometrici interni dall'incertezza metrologica validata.
+La sola presenza di residui piccoli non garantisce una misura accurata.
+Se mancano le condizioni per una misura affidabile, il software deve interrompere la validazione.
+Messaggio esemplificativo:
+MISURA NON VALIDABILE – Geometria fotografica insufficiente. Acquisire ulteriori viste convergenti.
+Non inventare valori o livelli di confidenza.
+15. VERIFICA NORMATIVA
+Nella documentazione ricevuta da E-Distribuzione sono indicate, per la rete MT a 15 kV, le seguenti distanze di riferimento:
+Elemento
+Soglia comunicata
+Fabbricati
+3,15 m
+Terrazze, tetti piani e posizioni praticabili
+4,00 m
+Le categorie derivano dalle indicazioni V.24 e V.23 riportate nella comunicazione tecnica.
+Il riferimento normativo completo e le condizioni applicative devono essere confermati prima dell'utilizzo ufficiale.
+Il software non deve presentare questi valori come universalmente applicabili.
+Prevedere una tabella configurabile delle soglie, con:
+Tensione della linea.
+Categoria dell'elemento.
+Distanza richiesta.
+Riferimento normativo.
+Versione della regola.
+Eventuali condizioni applicative.
+Regola decisionale
+Definire:
+D = distanza minima misurata.
+U = incertezza estesa applicabile.
+S = soglia normativa.
+CONFORME
+[D-U\geq S]
+NON CONFORME
+[D+U<S]
+INDETERMINATO
+Quando l'intervallo di incertezza comprende o tocca la soglia senza soddisfare le condizioni precedenti.
+Prevedere inoltre lo stato:
+NON VERIFICATO
+Quando mancano geometrie o osservazioni sufficienti.
+Il valore U dovrà derivare da un modello di incertezza caratterizzato sperimentalmente e applicabile alle condizioni della specifica misura.
+Non utilizzare automaticamente ±30 cm come margine validato prima di averne dimostrato l'attendibilità.
+Misure integrative
+Quando il risultato è indeterminato:
+Verificare se ulteriori fotografie possono migliorare la geometria.
+Ripetere la misura, se tecnicamente utile.
+Se permane l'incertezza, richiedere una verifica indipendente.
+Il sistema dovrà registrare quale procedura è stata utilizzata per risolvere il caso.
+16. STATO DEL CONDUTTORE
+La posizione del cavo varia nel tempo.
+Considerare:
+Temperatura.
+Carico elettrico.
+Vento.
+Freccia.
+Oscillazioni.
+La misura fotografica rappresenta la geometria osservata al momento del rilievo.
+Il software deve registrare:
+Data e ora.
+Temperatura ambientale, se disponibile.
+Condizioni di vento, se disponibili.
+Eventuali osservazioni operative.
+Non applicare automaticamente correzioni alla freccia senza un modello validato e i parametri fisici necessari.
+Distinguere la verifica della configurazione osservata da un'eventuale valutazione normativa nelle condizioni di progetto.
+17. REPORT E TRACCIABILITÀ
+Per ogni verifica generare automaticamente un report contenente:
+Identificazione
+Codice linea.
+Campata.
+Sito.
+Data.
+Identificativo rilievo.
+Acquisizione
+Drone.
+Fotocamera.
+Numero fotografie.
+Qualità RTK.
+Parametri di calibrazione.
+Identificativi delle immagini.
+Misurazione
+Geometrie ricostruite.
+Distanza minima.
+Posizione dei punti più vicini.
+Incertezza.
+Controlli geometrici.
+Eventuali limitazioni.
+Valutazione
+Categoria dell'elemento.
+Soglia applicata.
+Esito.
+Necessità di verifica integrativa.
+Evidenze
+Fotografie annotate.
+Rappresentazione geometrica della distanza.
+Riferimenti dei punti selezionati.
+Parametri necessari a riprodurre il calcolo.
+Esportazioni richieste:
+PDF tecnico.
+Excel riepilogativo.
+JSON strutturato.
+Archivio dei dati di misura.
+I report devono identificare chiaramente le misure preliminari e quelle validate.
+18. ARCHITETTURA SOFTWARE
+Tecnologie preferite:
+Python 3.x + PyQt6
+Librerie matematiche e geometriche open source da valutare:
+NumPy.
+SciPy.
+PyProj.
+Shapely.
+Trimesh.
+Altre librerie strettamente necessarie.
+Non introdurre dipendenze da software commerciali.
+Non utilizzare motori di Computer Vision per automatizzare l'identificazione dei riferimenti.
+Progettare un'architettura modulare.
+Struttura indicativa:
+DroneClearanceAnalyzer/
+│
+├── main.py
+│
+├── core/
+│   ├── camera_model.py
+│   ├── coordinate_system.py
+│   ├── photogrammetry.py
+│   ├── bundle_adjustment.py
+│   ├── triangulation.py
+│   ├── conductor_geometry.py
+│   ├── building_geometry.py
+│   ├── distance_engine.py
+│   └── uncertainty_engine.py
+│
+├── acquisition/
+│   ├── image_importer.py
+│   ├── metadata_reader.py
+│   ├── rtk_validator.py
+│   └── calibration_manager.py
+│
+├── validation/
+│   ├── geometry_checks.py
+│   ├── coverage_checks.py
+│   └── normative_rules.py
+│
+├── gui/
+│   ├── main_window.py
+│   ├── image_viewer.py
+│   ├── point_selector.py
+│   ├── geometry_viewer.py
+│   └── results_panel.py
+│
+├── reporting/
+│   ├── pdf_export.py
+│   ├── excel_export.py
+│   └── json_export.py
+│
+├── tests/
+│
+├── config/
+│
+└── requirements.txt
+La struttura è indicativa e può essere migliorata.
+Separare rigorosamente:
+Motore matematico.
+Gestione dati.
+Interfaccia grafica.
+Controlli di qualità.
+Reporting.
+Il motore deve poter funzionare indipendentemente dall'interfaccia, in modo da consentire test automatici e futuri utilizzi attraverso API.
+19. ESPERIENZA UTENTE
+L'interfaccia dovrà essere moderna, professionale e coerente con un software tecnico commerciale.
+Preferenze:
+Tema scuro.
+Elevata leggibilità.
+Comandi semplici.
+Pochi passaggi.
+Feedback immediati.
+Nessuna finestra superflua.
+Indicatori di affidabilità chiari.
+L'operatore non deve conoscere formule fotogrammetriche.
+Il software deve guidarlo attraverso quattro attività:
+1. IMPORTA
+Caricamento fotografie e coordinate.
+2. SELEZIONA
+Identificazione manuale dei riferimenti geometrici.
+3. MISURA
+Elaborazione automatica e controllo di qualità.
+4. ESPORTA
+Produzione dei risultati e delle evidenze.
+La selezione dei punti dovrà essere precisa, con zoom elevato e possibilità di correzione.
+Il sistema dovrà salvare il progetto e permettere di riprenderlo successivamente.
+20. VALIDAZIONE DEL MOTORE
+Prima di utilizzare fotografie reali, sviluppare test geometrici sintetici con coordinate note.
+Prevedere almeno:
+Test A – Geometria ideale
+Fotocamere con pose note, punti 3D noti e assenza di errori.
+Verificare che il motore recuperi correttamente le coordinate e le distanze.
+Test B – Errori RTK
+Introdurre perturbazioni controllate nelle coordinate delle fotocamere.
+Valutare la propagazione sulle misure.
+Test C – Errori angolari
+Simulare errori di orientamento e verificare la capacità del bundle adjustment di correggerli.
+Test D – Errori di selezione
+Simulare spostamenti di 1–3 pixel nei riferimenti manuali.
+Test E – Geometrie degeneri
+Verificare che il sistema riconosca configurazioni inadatte alla triangolazione.
+Test F – Conduttore curvo
+Generare una curva 3D nota, proiettarla su fotografie sintetiche e verificare la ricostruzione.
+Test G – Edificio
+Generare un modello geometrico noto e verificare la distanza minima dal conduttore.
+Test H – Verifica normativa
+Controllare la corretta classificazione degli esiti, compresi i casi prossimi alle soglie.
+Validazione reale
+Successivamente prevedere confronti con misure indipendenti ottenute mediante:
+Stazione totale.
+LiDAR.
+Altre misure topografiche di riferimento adeguatamente documentate.
+Definire prima dei test:
+Numero di casi campione.
+Geometrie rappresentative.
+Condizioni operative.
+Criteri numerici di accettazione.
+Livello di confidenza.
+Modalità di gestione degli errori sistematici.
+Nessuna accuratezza deve essere dichiarata validata prima di queste verifiche.
+21. REQUISITI OPERATIVI
+Il sistema deve funzionare su PC Windows.
+Preferibilmente:
+Elaborazione locale.
+Nessuna connessione cloud obbligatoria.
+Nessun abbonamento.
+Nessuna API a pagamento.
+Software e librerie open source.
+Possibilità futura di generare un eseguibile autonomo.
+L'RTK deve essere disponibile durante il rilievo attraverso una sorgente di correzione adeguata.
+Una volta acquisite le fotografie con coordinate valide, l'elaborazione geometrica deve poter essere eseguita offline.
+La disponibilità immediata del risultato è subordinata alla qualità dei dati e al completamento delle selezioni manuali.
+22. METODO DI SVILUPPO
+Non sviluppare immediatamente l'intero software.
+Procedere per fasi verificabili.
+FASE 1 – Analisi tecnica
+Prima di scrivere codice:
+Analizza i requisiti.
+Identifica le criticità matematiche.
+Verifica la disponibilità dei metadati DJI.
+Valuta la fattibilità del bundle adjustment manuale con vincoli RTK.
+Identifica gli eventuali requisiti geometrici insufficientemente definiti.
+Proponi l'architettura.
+Produci una breve valutazione tecnica con rischi, ipotesi e scelte implementative.
+FASE 2 – Motore geometrico
+Sviluppa un primo motore indipendente dall'interfaccia, capace di:
+Importare pose fotografiche note.
+Acquisire coordinate pixel manuali.
+Triangolare punti.
+Eseguire bundle adjustment vincolato.
+Ricostruire geometrie semplici.
+Calcolare distanze tridimensionali.
+Validalo mediante test sintetici.
+FASE 3 – Ricostruzione avanzata
+Implementa:
+Curve dei conduttori.
+Superfici degli edifici.
+Distanza minima curva-superficie.
+Controlli geometrici.
+Gestione dell'incertezza.
+FASE 4 – Interfaccia
+Realizza la GUI PyQt6 integrando progressivamente i moduli validati.
+FASE 5 – Reporting
+Implementa:
+Report PDF.
+Excel.
+JSON.
+Salvataggio dei progetti.
+Tracciabilità delle misurazioni.
+FASE 6 – Validazione reale
+Utilizza fotografie reali del Mavic 3 Enterprise RTK e confronta i risultati con misure indipendenti.
+23. CRITERI DI ACCETTAZIONE DEL SOFTWARE
+Il software potrà essere considerato funzionalmente completo quando sarà in grado di:
+Importare correttamente un rilievo RTK del Mavic 3 Enterprise.
+Determinare la disponibilità e la qualità dei metadati necessari.
+Gestire tie point selezionati manualmente.
+Correggere geometricamente le pose fotografiche.
+Ricostruire punti tridimensionali.
+Ricostruire curve di conduttori attraverso osservazioni multi-vista.
+Modellare le superfici civili effettivamente osservate.
+Calcolare la distanza minima tridimensionale.
+Rilevare configurazioni geometriche insufficienti.
+Distinguere misure validate, indeterminate e non verificabili.
+Applicare regole normative configurabili.
+Generare report riproducibili.
+Funzionare senza Computer Vision.
+Consentire la verifica direttamente in campo dopo l'acquisizione.
+Il raggiungimento dell'obiettivo U95 ≤ 0,30 m costituisce un criterio di validazione metrologica separato, da verificare sperimentalmente prima di dichiarare lo strumento idoneo all'uso operativo previsto.
+24. ISTRUZIONI FINALI
+Il tuo compito non è limitarti a seguire passivamente questi requisiti.
+Devi verificarne la coerenza matematica e individuare eventuali problemi prima di implementarli.
+In particolare:
+Non assumere che tre fotografie siano sempre sufficienti.
+Non affidarti ciecamente agli orientamenti EXIF.
+Non utilizzare il PPK o l'RTK come dimostrazione automatica dell'accuratezza finale.
+Non confondere la distanza tra punti selezionati con la distanza minima reale.
+Non dichiarare completa una verifica quando esistono superfici non osservate.
+Non attribuire un'incertezza numerica senza una base metrologica.
+Non introdurre Computer Vision per semplificare artificialmente il problema.
+Non costruire un'architettura inutilmente complessa.
+Se un requisito è incompatibile con i vincoli geometrici, segnalalo e proponi una soluzione alternativa, spiegando il compromesso necessario.
+Obiettivo prioritario: sviluppare il motore geometrico più semplice possibile che sia matematicamente corretto, verificabile e progressivamente validabile.
+PRIMA ATTIVITÀ RICHIESTA
+Non iniziare dalla GUI e non generare subito decine di file.
+Parti da una valutazione tecnica della fattibilità e proponi:
+Architettura minima del motore geometrico.
+Dati reali necessari dal Mavic 3 Enterprise RTK.
+Numero e disposizione minima delle fotografie per un primo test controllato.
+Numero minimo di riferimenti manuali per orientare le immagini in una configurazione geometrica ben definita.
+Metodo matematico per ricostruire il conduttore senza corrispondenze puntuali automatiche.
+Strategia di validazione per verificare l'obiettivo dei ±30 cm.
+Primo prototipo funzionante da realizzare, con risultati numericamente verificabili.
+Dopo questa analisi, procedi con lo sviluppo modulare del motore e dei relativi test.
+La priorità assoluta è la correttezza scientifica della misurazione. La semplicità operativa viene immediatamente dopo.
