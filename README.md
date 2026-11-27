@@ -1,57 +1,52 @@
-# DRONE CLEARANCE ANALYZER
-### Software Desktop di Misurazione 3D Cavo-Edificio da Fotografie Georeferenziate (Senza Modello 3D Denso)
+# DISTIX
+### Software Desktop Deterministico per la Misurazione 3D Cavo-Edificio da Fotografie Georeferenziate
 
-Sviluppato per verificare le distanze minime di sicurezza tra linee elettriche aeree (MT 15 kV) ed edifici civili (tetti, spigoli, terrazze, balconi, camini) conformemente alle prescrizioni tecniche di E-Distribuzione.
+Sviluppato per misurare in modalità **offline** la distanza minima 3D tra conduttori elettrici aerei ed elementi di edifici (spigoli, tetti, pareti, terrazze, camini) senza ricostruzione fotogrammetrica densa e senza algoritmi AI/Computer Vision automatici.
 
 ---
 
-## 🚀 Come Avviare il Software
+## Principi e Vincoli Operativi
+
+1. **Almeno 2 fotografie per misurazione** (nessun limite massimo al numero di foto caricabili; nessuna calibrazione manuale richiesta al pilota).
+2. **Solo dati reali, estratti o calibrati in modo documentato**: nessuna sostituzione con `0.0`, nessun `rtk_fix=True` forzato, nessuna focale/FOV predefinita assunta come dato reale, nessun campo fittizio nei report.
+3. **Calibrazione ottica DJI automatica (`DewarpData` / `DewarpFlag`)**:
+   - `DewarpFlag=0`: applica e inverte la distorsione Brown-Conrady (`fx, fy, cx, cy, k1, k2, p1, p2, k3`).
+   - `DewarpFlag=1`: immagine già rettificata in camera (nessuna doppia distorsione).
+   - Profili esterni opzionali in `config/documented_calibrations.json`.
+4. **Compatibilità RTK e PPK tracciabile**:
+   - Lettura reale di `RtkFlag` (`50=FIX`, `34=FLOAT`, `16=SINGLE`, `0=NONE`) e `RtkStdLat/Lon/Hgt`.
+   - Importazione tracciabile da `.MRK`, RTKLIB `.pos` o `.csv` con verifica SHA-256, tolleranza temporale, controllo datum altimetrico e audit pre/post PPK.
+5. **Interoperabilità Sistema Brasile (`descr.csv`)**: importazione ed esportazione complete di `X, Y, Z, FrontX..Z, UpX..Z, VFOV, HFOV, FocalLength, Timestamp, AlignmentMode, Filename`.
+6. **Validazione ed Esiti Formali**:
+   - Stato validità esplicito (`VALIDATA` / `NON VALIDATA`).
+   - Tre esiti rispetto alla soglia configurabile `S` e al relativo riferimento tecnico:
+     - `SUPERIORE ALLA SOGLIA` (`D - U95 >= S` e misura validata)
+     - `INFERIORE ALLA SOGLIA` (`D + U95 < S` e misura validata)
+     - `INDETERMINATO` (intervallo sovrapposto alla soglia oppure controlli di validità falliti)
+   - L'obiettivo progettuale di incertezza `U95 <= 0.30 m` **non** viene dichiarato raggiunto in campo finché non supportato da validazione sperimentale topografica indipendente (vedi [docs/VALIDAZIONE.md](docs/VALIDAZIONE.md)).
+
+---
+
+## Avvio e Test
 
 ```bash
 # Avvio interfaccia grafica desktop PyQt6
 python main.py
 
-# Esecuzione automatica dei test di validazione geometrica e metrologica
+# Esecuzione suite completa di test (unittest / pytest)
 python main.py --test
+python -m pytest -v
 ```
 
----
-
-## 📸 Protocollo di Acquisizione in Campo: Quante e Quali Foto Servono
-
-Per misurare con accuratezza garantita ($\le 30\text{ cm}$) senza fare modelli 3D densi, servono **4 o 5 fotografie** scattate con **DJI Mavic 3 Enterprise RTK** con focale originale fissa (1x, **senza zoom digitale**) e otturatore meccanico:
-
-### 1. FOTO 1 — Nadirale (Gimbal −90°)
-* **Posizione**: Il drone vola sopra l'area di interferenza (quota circa 10–15 metri sopra il cavo).
-* **Inquadratura**: Mostra sia il conduttore che la porzione di edificio più vicina.
-* **Scopo**: Fissa con precisione assoluta le coordinate planimetriche $(X, Y)$ e permette all'operatore di individuare il tratto critico.
-
-### 2. FOTO 2 — Orizzontale a Quota Tetto (Gimbal 0°)
-* **Posizione**: Drone posizionato a distanza di sicurezza (15–25 metri), alla stessa quota del colmo o dello spigolo dell'edificio.
-* **Inquadratura**: Guarda verso l'edificio con il gimbal orizzontale a $0^\circ$.
-* **Scopo**: Vincolo altimetrico ($Z$) netto dell'ostacolo civile.
-
-### 3. FOTO 3 — Orizzontale a Quota Conduttore (Gimbal 0°)
-* **Posizione**: Drone posizionato a distanza di sicurezza, alla stessa quota del cavo elettrico.
-* **Inquadratura**: Guarda verso il conduttore con il gimbal a $0^\circ$.
-* **Scopo**: Vincolo altimetrico ($Z$) netto del conduttore.
-
-### 4. FOTO 4 & 5 — Due Foto Oblique Convergenti (Gimbal −25° a −45°)
-* **Posizione**: Scattate lateralmente rispetto alla congiungente cavo-edificio, con un angolo di convergenza di almeno **$20^\circ - 40^\circ$**.
-* **Inquadratura**: Inquadrano contemporaneamente sia il conduttore che lo spigolo/tetto dell'edificio.
-* **Scopo FONDAMENTALE**: Creano la parallasse stereoscopica che "chiude" i raggi nello spazio 3D ed elimina le ambiguità di profondità.
+Su Windows è inoltre disponibile `Avvia Tool.bat` per l'avvio automatico in ambiente virtuale locale.
 
 ---
 
-## 🛠️ Come Utilizzare il Tool in 5 Semplici Passaggi
+## Struttura del Workflow Operativo
 
-1. **Carica il Rilievo**: Premi `Carica Rilievo` e seleziona la cartella con le 4–5 foto JPG del Mavic 3E (oppure il file `descr.csv`).
-2. **Traccia il Conduttore**: Attiva la modalità arancione `Conduttore` e clicca 2 o più punti lungo il cavo su almeno 2 foto (es. sulla foto nadirale e su una foto obliqua).
-3. **Marca l'Edificio**: Attiva la modalità azzurra `Edificio` e clicca sullo spigolo/punto più vicino del tetto su almeno 2 foto.
-4. **Calcola Franco 3D**: Premi il pulsante verde `CALCOLA FRANCO 3D`. Il software in pochi millisecondi:
-   - Triangola lo spigolo dell'edificio;
-   - Ricostruisce la retta/curva spaziale del conduttore;
-   - Calcola la distanza minima 3D esatta detraendo il raggio del cavo;
-   - Calcola l'incertezza metrologica $U_{95}$ ($k=2$);
-   - Emette il verdetto normativo (`CONFORME`, `NON CONFORME` o `INDETERMINATO`).
-5. **Esporta Report**: Premi `Esporta Report PDF` per generare il documento ufficiale pronto per E-Distribuzione.
+1. **Caricamento Rilievo**: seleziona le fotografie DJI originali (`.JPG`) o un file `descr.csv`. Se necessario, importa il file di traiettoria/eventi `PPK` (`.pos` / `.MRK` / `.csv`).
+2. **Marcatura Multi-Vista (Offline)**:
+   - **Cavo**: clicca `>= 2` punti lungo il conduttore (`>= 3` punti se visibile freccia parabolica) su almeno 2 foto attive.
+   - **Edificio**: scegli `Punto Singolo`, `Spigolo/Segmento (2 pt)` o `Superficie Piana (3+ pt)` seguendo le guide epipolari gialle.
+   - **Tie-Point (`TP_1`..`TP_8`)**: opzionale su punti statici dell'edificio per attivare il Bundle Adjustment vincolato sugli orientamenti gimbal.
+3. **Calcolo & Report**: verifica l'incertezza estesa direzionale `U95 (k=2)` sulla distanza `D`, i controlli di validità metrologica, la scena 3D ed esporta in **PDF**, **Excel (.xlsx)**, **JSON** o **descr.csv**.

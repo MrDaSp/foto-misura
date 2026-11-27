@@ -1,5 +1,5 @@
 """
-DRONE CLEARANCE ANALYZER - Building Geometry Model
+DISTIX - Building Geometry Model
 Rappresentazione geometrica degli elementi dell'edificio:
 - Vertici singoli (spigoli, camini, antenne, angoli di gronda)
 - Segmenti/Spigoli 3D (linea di colmo, bordo di falda, parapetto)

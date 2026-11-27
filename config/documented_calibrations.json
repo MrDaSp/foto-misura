@@ -1,0 +1,25 @@
+{
+  "schema_version": "2.0",
+  "description": "Archivio opzionale di profili di calibrazione ottica documentati esternamente (usati solo quando mancano DewarpData/DewarpFlag nelle foto). Non inserire parametri stimati o non certificati.",
+  "example_profile_schema": {
+    "id": "ESEMPIO_CAMERA_CAL_YYYYMMDD",
+    "camera_model": "DJI Matrice 4E",
+    "camera_serial": "OPTIONAL_SERIAL",
+    "image_source": "WideCamera",
+    "image_width": 5280,
+    "image_height": 3956,
+    "fx": 3725.15,
+    "fy": 3725.15,
+    "cx": 2640.0,
+    "cy": 1978.0,
+    "k1": 0.0,
+    "k2": 0.0,
+    "p1": 0.0,
+    "p2": 0.0,
+    "k3": 0.0,
+    "distortion_active": false,
+    "calibration_date": "YYYY-MM-DD",
+    "reference": "Certificato / rapporto calibrazione laboratorio"
+  },
+  "profiles": []
+}

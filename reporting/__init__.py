@@ -1,4 +1,4 @@
 """
-DRONE CLEARANCE ANALYZER - Reporting Module
+DISTIX - Reporting Module
 """
 from .report_generator import ReportGenerator

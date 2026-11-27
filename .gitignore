@@ -3,6 +3,12 @@ __pycache__/
 *.py[cod]
 *$py.class
 
+# PyInstaller / Build artifacts
+build/
+dist/
+*.exe
+*.spec.bak
+
 # Virtual environments
 .env
 .venv
@@ -27,3 +33,9 @@ desktop.ini
 .coverage
 htmlcov/
 tests/test_report.*
+*.tmp
+
+# Archives and unneeded folders
+*.zip
+Projectron*/
+
